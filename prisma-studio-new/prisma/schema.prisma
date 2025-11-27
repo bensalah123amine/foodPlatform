@@ -1,0 +1,702 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["food_delivery"]
+}
+
+model User {
+  id                  BigInt               @id @default(autoincrement())
+  email               String?              @unique @db.VarChar(255)
+  phone               String               @unique @db.VarChar(20)
+  passwordHash        String               @map("password_hash") @db.VarChar(255)
+  fullName            String               @map("full_name") @db.VarChar(255)
+  role                UserRole             @default(customer)
+  profileImage        String?              @map("profile_image")
+  countryCode         String               @map("country_code") @db.VarChar(3)
+  cityId              BigInt?              @map("city_id")
+  dateOfBirth         DateTime?            @map("date_of_birth") @db.Date
+  isActive            Boolean?             @default(true) @map("is_active")
+  isVerified          Boolean?             @default(false) @map("is_verified")
+  emailVerifiedAt     DateTime?            @map("email_verified_at") @db.Timestamp(6)
+  phoneVerifiedAt     DateTime?            @map("phone_verified_at") @db.Timestamp(6)
+  lastLoginAt         DateTime?            @map("last_login_at") @db.Timestamp(6)
+  createdAt           DateTime?            @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt           DateTime?            @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  deletedAt           DateTime?            @map("deleted_at") @db.Timestamp(6)
+  couponUsage         CouponUsage[]
+  driverEarnings      DriverEarning[]
+  driverProfile       DriverProfile?
+  driverReviews       DriverReview[]       @relation("CustomerReviews")
+  receivedReviews     DriverReview[]       @relation("DriverReviews")
+  favoriteMenuItems   FavoriteMenuItem[]
+  favoriteRestaurants FavoriteRestaurant[]
+  notifications       Notification[]
+  orderTracking       OrderTracking[]
+  customerOrders      Order[]              @relation("CustomerOrders")
+  driverOrders        Order[]              @relation("DriverOrders")
+  pushTokens          PushToken[]
+  restaurantReviews   RestaurantReview[]
+  ownedRestaurants    Restaurant[]
+  supportMessages     SupportMessage[]
+  assignedTickets     SupportTicket[]      @relation("AssignedTickets")
+  supportTickets      SupportTicket[]      @relation("UserTickets")
+  addresses           UserAddress[]
+  wallet              UserWallet?
+  city                City?                @relation(fields: [cityId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  country             Country              @relation(fields: [countryCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([countryCode, cityId], map: "idx_users_country_city")
+  @@index([email], map: "idx_users_email")
+  @@index([phone], map: "idx_users_phone")
+  @@index([role], map: "idx_users_role")
+  @@map("users")
+  @@schema("food_delivery")
+}
+
+model Country {
+  code           String    @id @db.VarChar(3)
+  name           String    @db.VarChar(100)
+  phoneCode      String?   @map("phone_code") @db.VarChar(10)
+  currencyCode   String?   @map("currency_code") @db.VarChar(3)
+  currencySymbol String?   @map("currency_symbol") @db.VarChar(5)
+  continent      String?   @db.VarChar(50)
+  isActive       Boolean?  @default(true) @map("is_active")
+  createdAt      DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt      DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  cities         City[]
+  users          User[]
+
+  @@map("countries")
+  @@schema("food_delivery")
+}
+
+model City {
+  id             BigInt        @id @default(autoincrement())
+  countryCode    String        @map("country_code") @db.VarChar(3)
+  name           String        @db.VarChar(100)
+  state          String?       @db.VarChar(100)
+  latitude       Decimal?      @db.Decimal(10, 8)
+  longitude      Decimal?      @db.Decimal(11, 8)
+  isActive       Boolean?      @default(true) @map("is_active")
+  createdAt      DateTime?     @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt      DateTime?     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  country        Country       @relation(fields: [countryCode], references: [code], onDelete: Cascade, onUpdate: NoAction)
+  restaurants    Restaurant[]
+  user_addresses UserAddress[]
+  users          User[]
+
+  @@map("cities")
+  @@schema("food_delivery")
+}
+
+model Restaurant {
+  id                    BigInt               @id @default(autoincrement())
+  ownerId               BigInt               @map("owner_id")
+  category_id           BigInt?
+  name                  String               @db.VarChar(255)
+  name_ar               String?              @db.VarChar(255)
+  slug                  String               @unique @db.VarChar(255)
+  description           String?
+  logo                  String?
+  coverImage            String?              @map("cover_image")
+  phone                 String               @db.VarChar(20)
+  email                 String?              @db.VarChar(255)
+  address               String
+  cityId                BigInt               @map("city_id")
+  latitude              Decimal?             @db.Decimal(10, 8)
+  longitude             Decimal?             @db.Decimal(11, 8)
+  status                restaurant_status?   @default(pending_approval)
+  rating                Decimal?             @default(0.00) @db.Decimal(3, 2)
+  totalReviews          Int?                 @default(0) @map("total_reviews")
+  delivery_time_min     Int?                 @default(30)
+  delivery_time_max     Int?                 @default(45)
+  minimumOrder          Decimal?             @default(0.00) @map("minimum_order") @db.Decimal(10, 2)
+  deliveryFee           Decimal?             @default(0.00) @map("delivery_fee") @db.Decimal(10, 2)
+  commission_rate       Decimal?             @default(15.00) @db.Decimal(5, 2)
+  is_featured           Boolean?             @default(false)
+  is_accepting_orders   Boolean?             @default(true)
+  opens_at              DateTime?            @db.Time(6)
+  closes_at             DateTime?            @db.Time(6)
+  createdAt             DateTime?            @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt             DateTime?            @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  deletedAt             DateTime?            @map("deleted_at") @db.Timestamp(6)
+  favorites             FavoriteRestaurant[]
+  menuCategories        MenuCategory[]
+  menuItems             MenuItem[]
+  orders                Order[]
+  reviews               RestaurantReview[]
+  restaurant_categories RestaurantCategory?  @relation(fields: [category_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  city                  City                 @relation(fields: [cityId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  owner                 User                 @relation(fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([cityId], map: "idx_restaurants_city")
+  @@index([latitude, longitude], map: "idx_restaurants_location")
+  @@index([ownerId], map: "idx_restaurants_owner")
+  @@index([rating(sort: Desc)], map: "idx_restaurants_rating")
+  @@index([slug], map: "idx_restaurants_slug")
+  @@index([status], map: "idx_restaurants_status")
+  @@map("restaurants")
+  @@schema("food_delivery")
+}
+
+model Order {
+  id                    BigInt            @id @default(autoincrement())
+  orderNumber           String            @unique @map("order_number") @db.VarChar(50)
+  customerId            BigInt            @map("customer_id")
+  restaurantId          BigInt            @map("restaurant_id")
+  driverId              BigInt?           @map("driver_id")
+  status                OrderStatus?      @default(pending)
+  paymentMethod         PaymentMethod     @map("payment_method")
+  paymentStatus         PaymentStatus?    @default(pending) @map("payment_status")
+  delivery_address_id   BigInt?
+  deliveryAddress       String            @map("delivery_address")
+  deliveryLatitude      Decimal?          @map("delivery_latitude") @db.Decimal(10, 8)
+  deliveryLongitude     Decimal?          @map("delivery_longitude") @db.Decimal(11, 8)
+  subtotal              Decimal           @db.Decimal(10, 2)
+  deliveryFee           Decimal?          @default(0.00) @map("delivery_fee") @db.Decimal(10, 2)
+  tax                   Decimal?          @default(0.00) @db.Decimal(10, 2)
+  discount              Decimal?          @default(0.00) @db.Decimal(10, 2)
+  total                 Decimal           @db.Decimal(10, 2)
+  commission_amount     Decimal?          @default(0.00) @db.Decimal(10, 2)
+  specialInstructions   String?           @map("special_instructions")
+  estimatedDeliveryTime DateTime?         @map("estimated_delivery_time") @db.Timestamp(6)
+  actualDeliveryTime    DateTime?         @map("actual_delivery_time") @db.Timestamp(6)
+  rejection_reason      String?
+  cancellation_reason   String?
+  confirmed_at          DateTime?         @db.Timestamp(6)
+  preparing_at          DateTime?         @db.Timestamp(6)
+  ready_at              DateTime?         @db.Timestamp(6)
+  picked_up_at          DateTime?         @db.Timestamp(6)
+  delivered_at          DateTime?         @db.Timestamp(6)
+  cancelled_at          DateTime?         @db.Timestamp(6)
+  createdAt             DateTime?         @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt             DateTime?         @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  coupon_usage          CouponUsage[]
+  driver_earnings       DriverEarning[]
+  driver_reviews        DriverReview?
+  items                 OrderItem[]
+  tracking              OrderTracking[]
+  customer              User              @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_addresses        UserAddress?      @relation(fields: [delivery_address_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  driver                User?             @relation("DriverOrders", fields: [driverId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  restaurant            Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  payments              Payment[]
+  restaurant_reviews    RestaurantReview?
+  support_tickets       SupportTicket[]
+
+  @@index([createdAt(sort: Desc)], map: "idx_orders_created_at")
+  @@index([customerId], map: "idx_orders_customer")
+  @@index([driverId], map: "idx_orders_driver")
+  @@index([orderNumber], map: "idx_orders_order_number")
+  @@index([restaurantId], map: "idx_orders_restaurant")
+  @@index([status], map: "idx_orders_status")
+  @@map("orders")
+  @@schema("food_delivery")
+}
+
+model MenuItem {
+  id              BigInt             @id @default(autoincrement())
+  restaurantId    BigInt             @map("restaurant_id")
+  categoryId      BigInt?            @map("category_id")
+  name            String             @db.VarChar(255)
+  name_ar         String?            @db.VarChar(255)
+  description     String?
+  description_ar  String?
+  image           String?
+  price           Decimal            @db.Decimal(10, 2)
+  discount_price  Decimal?           @db.Decimal(10, 2)
+  status          MenuItemStatus?    @default(available)
+  preparationTime Int?               @default(15) @map("preparation_time")
+  calories        Int?
+  is_vegetarian   Boolean?           @default(false)
+  is_spicy        Boolean?           @default(false)
+  rating          Decimal?           @default(0.00) @db.Decimal(3, 2)
+  total_orders    Int?               @default(0)
+  sort_order      Int?               @default(0)
+  createdAt       DateTime?          @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt       DateTime?          @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  deletedAt       DateTime?          @map("deleted_at") @db.Timestamp(6)
+  favorites       FavoriteMenuItem[]
+  options         MenuItemOption[]
+  category        MenuCategory?      @relation(fields: [categoryId], references: [id], onUpdate: NoAction)
+  restaurant      Restaurant         @relation(fields: [restaurantId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  orderItems      OrderItem[]
+
+  @@index([categoryId], map: "idx_menu_items_category")
+  @@index([price], map: "idx_menu_items_price")
+  @@index([restaurantId], map: "idx_menu_items_restaurant")
+  @@index([status], map: "idx_menu_items_status")
+  @@map("menu_items")
+  @@schema("food_delivery")
+}
+
+model MenuCategory {
+  id           BigInt     @id @default(autoincrement())
+  restaurantId BigInt     @map("restaurant_id")
+  name         String     @db.VarChar(100)
+  name_ar      String?    @db.VarChar(100)
+  sortOrder    Int?       @default(0) @map("sort_order")
+  isActive     Boolean?   @default(true) @map("is_active")
+  createdAt    DateTime?  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt    DateTime?  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  items        MenuItem[]
+
+  @@map("menu_categories")
+  @@schema("food_delivery")
+}
+
+model OrderItem {
+  id                  BigInt            @id @default(autoincrement())
+  orderId             BigInt            @map("order_id")
+  menuItemId          BigInt            @map("menu_item_id")
+  quantity            Int               @default(1)
+  unitPrice           Decimal           @map("unit_price") @db.Decimal(10, 2)
+  totalPrice          Decimal           @map("total_price") @db.Decimal(10, 2)
+  specialInstructions String?           @map("special_instructions")
+  createdAt           DateTime?         @default(now()) @map("created_at") @db.Timestamp(6)
+  updated_at          DateTime?         @default(now()) @db.Timestamp(6)
+  options             OrderItemOption[]
+  menuItem            MenuItem          @relation(fields: [menuItemId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  order               Order             @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([menuItemId], map: "idx_order_items_menu_item")
+  @@index([orderId], map: "idx_order_items_order")
+  @@map("order_items")
+  @@schema("food_delivery")
+}
+
+model Payment {
+  id              BigInt         @id @default(autoincrement())
+  orderId         BigInt         @map("order_id")
+  transactionId   String?        @unique @map("transaction_id") @db.VarChar(255)
+  payment_method  PaymentMethod
+  amount          Decimal        @db.Decimal(10, 2)
+  status          PaymentStatus? @default(pending)
+  gatewayResponse Json?          @map("gateway_response")
+  paid_at         DateTime?      @db.Timestamp(6)
+  createdAt       DateTime?      @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt       DateTime?      @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  order           Order          @relation(fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("payments")
+  @@schema("food_delivery")
+}
+
+model UserAddress {
+  id            BigInt    @id @default(autoincrement())
+  userId        BigInt    @map("user_id")
+  label         String?   @db.VarChar(50)
+  address_line1 String
+  address_line2 String?
+  city_id       BigInt
+  postal_code   String?   @db.VarChar(20)
+  latitude      Decimal?  @db.Decimal(10, 8)
+  longitude     Decimal?  @db.Decimal(11, 8)
+  isDefault     Boolean?  @default(false) @map("is_default")
+  createdAt     DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt     DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  orders        Order[]
+  cities        City      @relation(fields: [city_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("user_addresses")
+  @@schema("food_delivery")
+}
+
+model RestaurantReview {
+  id           BigInt     @id @default(autoincrement())
+  orderId      BigInt     @unique @map("order_id")
+  restaurantId BigInt     @map("restaurant_id")
+  customerId   BigInt     @map("customer_id")
+  rating       Int
+  review       String?
+  is_approved  Boolean?   @default(true)
+  createdAt    DateTime?  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt    DateTime?  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  customer     User       @relation(fields: [customerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders       Order      @relation(fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([customerId], map: "idx_restaurant_reviews_customer")
+  @@index([restaurantId], map: "idx_restaurant_reviews_restaurant")
+  @@map("restaurant_reviews")
+  @@schema("food_delivery")
+}
+
+model DriverReview {
+  id         BigInt    @id @default(autoincrement())
+  orderId    BigInt    @unique @map("order_id")
+  driverId   BigInt    @map("driver_id")
+  customerId BigInt    @map("customer_id")
+  rating     Int
+  review     String?
+  createdAt  DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt  DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  customer   User      @relation("CustomerReviews", fields: [customerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  driver     User      @relation("DriverReviews", fields: [driverId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders     Order     @relation(fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([driverId], map: "idx_driver_reviews_driver")
+  @@map("driver_reviews")
+  @@schema("food_delivery")
+}
+
+model FavoriteRestaurant {
+  userId       BigInt     @map("user_id")
+  restaurantId BigInt     @map("restaurant_id")
+  createdAt    DateTime?  @default(now()) @map("created_at") @db.Timestamp(6)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([userId, restaurantId])
+  @@map("favorite_restaurants")
+  @@schema("food_delivery")
+}
+
+model FavoriteMenuItem {
+  userId     BigInt    @map("user_id")
+  menuItemId BigInt    @map("menu_item_id")
+  createdAt  DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  menuItem   MenuItem  @relation(fields: [menuItemId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([userId, menuItemId])
+  @@map("favorite_menu_items")
+  @@schema("food_delivery")
+}
+
+model Notification {
+  id             BigInt    @id @default(autoincrement())
+  userId         BigInt    @map("user_id")
+  title          String    @db.VarChar(255)
+  message        String
+  type           String    @db.VarChar(50)
+  reference_type String?   @db.VarChar(50)
+  reference_id   BigInt?
+  isRead         Boolean?  @default(false) @map("is_read")
+  read_at        DateTime? @db.Timestamp(6)
+  createdAt      DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([createdAt(sort: Desc)], map: "idx_notifications_created_at")
+  @@index([userId, isRead], map: "idx_notifications_user")
+  @@map("notifications")
+  @@schema("food_delivery")
+}
+
+model UserWallet {
+  id           BigInt              @id @default(autoincrement())
+  userId       BigInt              @unique @map("user_id")
+  balance      Decimal?            @default(0.00) @db.Decimal(10, 2)
+  createdAt    DateTime?           @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt    DateTime?           @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  transactions WalletTransaction[]
+
+  @@map("user_wallets")
+  @@schema("food_delivery")
+}
+
+model WalletTransaction {
+  id             BigInt     @id @default(autoincrement())
+  walletId       BigInt     @map("wallet_id")
+  type           String     @db.VarChar(50)
+  amount         Decimal    @db.Decimal(10, 2)
+  balance_after  Decimal    @db.Decimal(10, 2)
+  description    String?
+  reference_type String?    @db.VarChar(50)
+  referenceId    BigInt?    @map("reference_id")
+  createdAt      DateTime?  @default(now()) @map("created_at") @db.Timestamp(6)
+  wallet         UserWallet @relation(fields: [walletId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("wallet_transactions")
+  @@schema("food_delivery")
+}
+
+model DriverProfile {
+  id               BigInt         @id @default(autoincrement())
+  userId           BigInt         @unique @map("user_id")
+  vehicleType      String?        @map("vehicle_type") @db.VarChar(50)
+  vehicle_number   String?        @db.VarChar(50)
+  licenseNumber    String?        @map("license_number") @db.VarChar(100)
+  license_expiry   DateTime?      @db.Date
+  status           driver_status? @default(offline)
+  currentLatitude  Decimal?       @map("current_latitude") @db.Decimal(10, 8)
+  currentLongitude Decimal?       @map("current_longitude") @db.Decimal(11, 8)
+  rating           Decimal?       @default(0.00) @db.Decimal(3, 2)
+  totalDeliveries  Int?           @default(0) @map("total_deliveries")
+  is_verified      Boolean?       @default(false)
+  createdAt        DateTime?      @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt        DateTime?      @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([currentLatitude, currentLongitude], map: "idx_driver_profiles_location")
+  @@index([status], map: "idx_driver_profiles_status")
+  @@map("driver_profiles")
+  @@schema("food_delivery")
+}
+
+model DriverEarning {
+  id        BigInt    @id @default(autoincrement())
+  driverId  BigInt    @map("driver_id")
+  orderId   BigInt    @map("order_id")
+  base_fee  Decimal   @db.Decimal(10, 2)
+  bonus     Decimal?  @default(0.00) @db.Decimal(10, 2)
+  tip       Decimal?  @default(0.00) @db.Decimal(10, 2)
+  total     Decimal   @db.Decimal(10, 2)
+  paid_at   DateTime? @db.Timestamp(6)
+  createdAt DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  driver    User      @relation(fields: [driverId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders    Order     @relation(fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("driver_earnings")
+  @@schema("food_delivery")
+}
+
+model OrderTracking {
+  id        BigInt      @id @default(autoincrement())
+  orderId   BigInt      @map("order_id")
+  status    OrderStatus
+  notes     String?
+  latitude  Decimal?    @db.Decimal(10, 8)
+  longitude Decimal?    @db.Decimal(11, 8)
+  createdBy BigInt?     @map("created_by")
+  createdAt DateTime?   @default(now()) @map("created_at") @db.Timestamp(6)
+  creator   User?       @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("order_tracking")
+  @@schema("food_delivery")
+}
+
+model Coupon {
+  id               BigInt        @id @default(autoincrement())
+  code             String        @unique @db.VarChar(50)
+  description      String?
+  discount_type    String        @db.VarChar(20)
+  discount_value   Decimal       @db.Decimal(10, 2)
+  min_order_amount Decimal?      @default(0.00) @db.Decimal(10, 2)
+  max_discount     Decimal?      @db.Decimal(10, 2)
+  usageLimit       Int?          @map("usage_limit")
+  usage_count      Int?          @default(0)
+  user_usage_limit Int?          @default(1)
+  validFrom        DateTime      @map("valid_from") @db.Timestamp(6)
+  validUntil       DateTime      @map("valid_until") @db.Timestamp(6)
+  isActive         Boolean?      @default(true) @map("is_active")
+  createdAt        DateTime?     @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt        DateTime?     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  usage            CouponUsage[]
+
+  @@map("coupons")
+  @@schema("food_delivery")
+}
+
+model CouponUsage {
+  id             BigInt    @id @default(autoincrement())
+  couponId       BigInt    @map("coupon_id")
+  userId         BigInt    @map("user_id")
+  orderId        BigInt    @map("order_id")
+  discountAmount Decimal   @map("discount_amount") @db.Decimal(10, 2)
+  createdAt      DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  coupon         Coupon    @relation(fields: [couponId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders         Order     @relation(fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user           User      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("coupon_usage")
+  @@schema("food_delivery")
+}
+
+model SupportTicket {
+  id          BigInt           @id @default(autoincrement())
+  userId      BigInt           @map("user_id")
+  order_id    BigInt?
+  subject     String           @db.VarChar(255)
+  description String
+  status      String?          @default("open") @db.VarChar(50)
+  priority    String?          @default("medium") @db.VarChar(20)
+  assignedTo  BigInt?          @map("assigned_to")
+  closedAt    DateTime?        @map("closed_at") @db.Timestamp(6)
+  createdAt   DateTime?        @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime?        @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  messages    SupportMessage[]
+  assignee    User?            @relation("AssignedTickets", fields: [assignedTo], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders      Order?           @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user        User             @relation("UserTickets", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("support_tickets")
+  @@schema("food_delivery")
+}
+
+model SupportMessage {
+  id          BigInt        @id @default(autoincrement())
+  ticketId    BigInt        @map("ticket_id")
+  userId      BigInt        @map("user_id")
+  message     String
+  attachments Json?
+  createdAt   DateTime?     @default(now()) @map("created_at") @db.Timestamp(6)
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user        User          @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("support_messages")
+  @@schema("food_delivery")
+}
+
+model PushToken {
+  id          BigInt    @id @default(autoincrement())
+  userId      BigInt    @map("user_id")
+  token       String
+  device_type String?   @db.VarChar(20)
+  isActive    Boolean?  @default(true) @map("is_active")
+  createdAt   DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("push_tokens")
+  @@schema("food_delivery")
+}
+
+model RestaurantCategory {
+  id          BigInt       @id @default(autoincrement())
+  name        String       @db.VarChar(100)
+  name_ar     String?      @db.VarChar(100)
+  slug        String       @unique @db.VarChar(100)
+  icon        String?
+  is_active   Boolean?     @default(true)
+  sort_order  Int?         @default(0)
+  createdAt   DateTime?    @default(now()) @map("created_at") @db.Timestamp(6)
+  updated_at  DateTime?    @default(now()) @db.Timestamp(6)
+  restaurants Restaurant[]
+
+  @@map("restaurant_categories")
+  @@schema("food_delivery")
+}
+
+model MenuItemOption {
+  id            BigInt                @id @default(autoincrement())
+  menuItemId    BigInt                @map("menu_item_id")
+  name          String                @db.VarChar(100)
+  name_ar       String?               @db.VarChar(100)
+  isRequired    Boolean?              @default(false) @map("is_required")
+  min_selection Int?                  @default(0)
+  max_selection Int?                  @default(1)
+  sort_order    Int?                  @default(0)
+  createdAt     DateTime?             @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt     DateTime?             @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  values        MenuItemOptionValue[]
+  menuItem      MenuItem              @relation(fields: [menuItemId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("menu_item_options")
+  @@schema("food_delivery")
+}
+
+model MenuItemOptionValue {
+  id                 BigInt            @id @default(autoincrement())
+  optionId           BigInt            @map("option_id")
+  name               String            @db.VarChar(100)
+  name_ar            String?           @db.VarChar(100)
+  price              Decimal?          @default(0.00) @db.Decimal(10, 2)
+  isDefault          Boolean?          @default(false) @map("is_default")
+  sort_order         Int?              @default(0)
+  createdAt          DateTime?         @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt          DateTime?         @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  option             MenuItemOption    @relation(fields: [optionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  order_item_options OrderItemOption[]
+
+  @@map("menu_item_option_values")
+  @@schema("food_delivery")
+}
+
+model OrderItemOption {
+  id                      BigInt              @id @default(autoincrement())
+  orderItemId             BigInt              @map("order_item_id")
+  optionValueId           BigInt              @map("option_value_id")
+  name                    String              @db.VarChar(100)
+  value                   String              @db.VarChar(100)
+  price                   Decimal?            @default(0.00) @db.Decimal(10, 2)
+  createdAt               DateTime?           @default(now()) @map("created_at") @db.Timestamp(6)
+  menu_item_option_values MenuItemOptionValue @relation(fields: [optionValueId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orderItem               OrderItem           @relation(fields: [orderItemId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("order_item_options")
+  @@schema("food_delivery")
+}
+
+enum UserRole {
+  customer
+  restaurant_owner
+  driver
+  admin
+  support
+
+  @@map("user_role")
+  @@schema("food_delivery")
+}
+
+enum OrderStatus {
+  pending
+  confirmed
+  preparing
+  ready
+  picked_up
+  on_the_way
+  delivered
+  cancelled
+  rejected
+
+  @@map("order_status")
+  @@schema("food_delivery")
+}
+
+enum PaymentStatus {
+  pending
+  processing
+  completed
+  failed
+  refunded
+
+  @@map("payment_status")
+  @@schema("food_delivery")
+}
+
+enum PaymentMethod {
+  cash
+  credit_card
+  debit_card
+  wallet
+  online
+
+  @@map("payment_method")
+  @@schema("food_delivery")
+}
+
+enum MenuItemStatus {
+  available
+  unavailable
+  out_of_stock
+
+  @@map("menu_item_status")
+  @@schema("food_delivery")
+}
+
+enum driver_status {
+  available
+  busy
+  offline
+
+  @@schema("food_delivery")
+}
+
+enum restaurant_status {
+  active
+  inactive
+  suspended
+  pending_approval
+
+  @@schema("food_delivery")
+}
